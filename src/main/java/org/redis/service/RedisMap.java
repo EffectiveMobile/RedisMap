@@ -14,11 +14,11 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
     private final Jedis jedis;
     private final String mapName;
 
-    public RedisMap(String mapName) {
+    public RedisMap(String mapName, Jedis jedis) {
         if (mapName == null || mapName.trim().isEmpty()) {
             throw new IllegalArgumentException("Map name cannot be null or empty");
         }
-        this.jedis = new Jedis("localhost", 6379);
+        this.jedis = jedis;
         this.mapName = mapName;
     }
 
@@ -103,12 +103,12 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
             throw new NullPointerException("Map cannot be null");
         }
         try {
-            Map<String, String> validatedMap = m.entrySet().stream() // получаем сет значений
-                    .filter(entry -> entry.getKey() != null && entry.getValue() != null) // фильтруем null ключи и значения
-                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)); // собираем обратно в мапу
+            Map<String, String> validatedMap = m.entrySet().stream()
+                    .filter(entry -> entry.getKey() != null && entry.getValue() != null)
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
             if (!validatedMap.isEmpty()) {
-                jedis.hset(mapName, validatedMap); // если карта не пустая помещаем её в наш кеш
+                jedis.hset(mapName, validatedMap);
             }
         } catch (JedisException e) {
             throw new RedisOperationException("Failed to put all values to Redis", e);
