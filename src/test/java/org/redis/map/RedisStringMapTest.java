@@ -3,7 +3,6 @@ package org.redis.map;
 import com.redis.testcontainers.RedisContainer;
 import net.datafaker.Faker;
 import org.junit.jupiter.api.*;
-import org.redis.exception.RedisMapAddException;
 import org.testcontainers.utility.DockerImageName;
 
 import java.util.*;
@@ -11,8 +10,8 @@ import java.util.*;
 class RedisStringMapTest {
 
     private static RedisContainer redisContainer;
-    private RedisStringMap redisStringMap;
-    private Faker faker = new Faker();
+    private Map<String, String> redisStringMap;
+    private final Faker faker = new Faker();
 
     @BeforeAll
     static void beforeAll() {
@@ -32,6 +31,13 @@ class RedisStringMapTest {
             superheroes.put(faker.superhero().name(), faker.superhero().power());
         }
         return superheroes;
+    }
+
+    @Test
+    void givenOneKeyValue_whenPut_thenShouldReturnValueThatWasPut () {
+        String value = "value";
+        String key = redisStringMap.put("key", value);
+        Assertions.assertEquals(value, key);
     }
 
     @Test
@@ -69,10 +75,42 @@ class RedisStringMapTest {
     }
 
     @Test
-    void givenSuperheroes_whenPut_thenContainsTrue() {
+    void giveKeyValue_whenPut_thenContainsTrue() {
         redisStringMap.put("key", "value");
         boolean result = redisStringMap.containsKey("key");
         Assertions.assertTrue(result);
+    }
+
+    @Test
+    void givenTwoKeyValue_whenPutOnlyOne_thenContainsTrue() {
+        String key1 = "key1";
+        String key2 = "key2";
+        redisStringMap.put(key1, "value");
+        boolean resultKey1 = redisStringMap.containsKey(key1);
+        boolean resultKey2 = redisStringMap.containsKey(key2);
+        Assertions.assertTrue(resultKey1);
+        Assertions.assertFalse(resultKey2);
+    }
+
+    @Test
+    void givenTwoKeyValue_whenPutAndRemoveOne_thenContainsTrue() {
+        // given
+        String key1 = "key1";
+        String key2 = "key2";
+        String value = "value";
+
+        // when
+        String putValue1 = redisStringMap.put(key1, value);
+        String putValue2 = redisStringMap.put(key2, value);
+        String removeValue1 = redisStringMap.remove(key1);
+        boolean resultKey1 = redisStringMap.containsKey(key1);
+        boolean resultKey2 = redisStringMap.containsKey(key2);
+
+        // then
+        Assertions.assertEquals(putValue1, putValue2);
+        Assertions.assertEquals(putValue1, removeValue1);
+        Assertions.assertFalse(resultKey1); // removed
+        Assertions.assertTrue(resultKey2);
     }
 
     @Test
@@ -102,15 +140,17 @@ class RedisStringMapTest {
     void givenThreeSuperheros_whenRemoveOne_thenReturnTwo() {
         Map<String, String> superheroes = generateRandomSuperheroes(3);
         redisStringMap.putAll(superheroes);
-        String key = superheroes.entrySet().toArray()[0].toString().split("=")[0];
-        redisStringMap.remove(key);
+        String[] entry = superheroes.entrySet().toArray()[0].toString().split("=");
+        String valueRemoved = redisStringMap.remove(entry[0]);
+        Assertions.assertEquals(entry[1], valueRemoved);
         Assertions.assertEquals(superheroes.size() - 1, redisStringMap.size());
     }
 
     @Test
-    void givenOneKeyValue_whenRemoveOne_thenReturnZero() {
-        redisStringMap.put("key", "value");
-        redisStringMap.remove("key");
+    void givenOneKeyValue_whenRemoveOne_thenReturnZeroAndValuesEquals() {
+        String putValue = redisStringMap.put("key", "value");
+        String removedValue = redisStringMap.remove("key");
+        Assertions.assertEquals(putValue, removedValue);
         Assertions.assertEquals(0, redisStringMap.size());
     }
 
@@ -153,15 +193,6 @@ class RedisStringMapTest {
         redisStringMap.putAll(superheroes);
         Set<Map.Entry<String, String>> entries = redisStringMap.entrySet();
         Assertions.assertTrue(superheroes.entrySet().containsAll(entries));
-    }
-
-    @Test
-    void givenRedisMap_whenClosePoolAndTryToPutData_thenShouldBeException() {
-        redisStringMap.close();
-        Assertions.assertThrows(
-                RedisMapAddException.class,
-                () -> redisStringMap.put("key", "value")
-        );
     }
 
     @AfterAll

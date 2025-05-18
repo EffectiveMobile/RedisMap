@@ -1,11 +1,10 @@
 package org.redis.map;
 
-import org.redis.exception.*;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.exceptions.JedisException;
 
-import java.io.Closeable;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -15,12 +14,14 @@ import java.util.Set;
 
 /**
  * Реализация Map позволяющая взаимодействовать с базой данных Redis
- * author Астонский Шпион
+ * <br>
+ * Работает только с Map<String, String>
+ * @author Астонский Шпион
  */
-public class RedisStringMap implements Map<String, String>, Closeable {
+public class RedisStringMap implements Map<String, String> {
 
     private final JedisPoolConfig poolConfig = new JedisPoolConfig();
-    private JedisPool pool;
+    private final JedisPool pool;
 
     {
         poolConfig.setMaxTotal(128);
@@ -51,14 +52,30 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * серьезно повлиять на производительность Redis на больших базах данных.</p>
      *
      * @return количество ключей в текущей базе данных Redis.
-     * @throws RedisMapSizeException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public int size() {
         try (Jedis jedis = pool.getResource()) {
             return jedis.keys("*").size();
-        } catch (Exception e) {
-            throw new RedisMapSizeException("Error getting size from Redis for map", e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error getting size from Redis for map", e);
+        }
+    }
+
+    /**
+     * Возвращает количество пар ключ-значение в этой карте, что эквивалентно
+     * общему количеству ключей в текущей базе данных Redis.
+     *
+     * @param key ключ, наличие которого в этой карте необходимо проверить.
+     * @return количество ключей в текущей базе данных Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
+     */
+    public int size(String key) {
+        try (Jedis jedis = pool.getResource()) {
+            return jedis.keys(key).size();
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error getting size from Redis for map", e);
         }
     }
 
@@ -69,14 +86,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * серьезно повлиять на производительность Redis на больших базах данных.</p>
      *
      * @return {@code true} если в текущей базе данных Redis нет ключей.
-     * @throws RedisMapEmptyException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public boolean isEmpty() {
         try (Jedis jedis = pool.getResource()) {
             return jedis.keys("*").isEmpty();
-        } catch (Exception e) {
-            throw new RedisMapEmptyException("Error checking size of map", e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error checking size of map", e);
         }
     }
 
@@ -86,14 +103,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      *
      * @param key ключ, наличие которого в этой карте необходимо проверить.
      * @return {@code true}, если ключ существует в Redis.
-     * @throws RedisMapContainsException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public boolean containsKey(Object key) {
         try (Jedis jedis = pool.getResource()) {
             return jedis.exists(key.toString());
-        } catch (Exception e) {
-            throw new RedisMapContainsException("Error checking contain key: " + key, e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error checking contain key: " + key, e);
         }
     }
 
@@ -107,14 +124,16 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      *
      * @param value значение, наличие которого в этой карте необходимо проверить.
      * @return {@code true}, если {@code value.toString()} является одним из имен ключей в Redis.
-     * @throws RedisMapContainsException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public boolean containsValue(Object value) {
         try (Jedis jedis = pool.getResource()) {
-            return jedis.keys("*").contains(value.toString());
-        } catch (Exception e) {
-            throw new RedisMapContainsException("Error checking contain value: " + value, e);
+            return jedis.keys(".*").stream()
+                    .map(jedis::get)
+                    .anyMatch(redisValue -> redisValue.equals(value.toString()));
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error checking contain value: " + value, e);
         }
     }
 
@@ -124,14 +143,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      *
      * @param key ключ, сопоставленное значение которого должно быть возвращено.
      * @return строковое значение, сопоставленное с {@code key}, или {@code null}.
-     * @throws RedisMapGetException если происходит ошибка при взаимодействии с Redis или ключ хранит не строку.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis или ключ хранит не строку.
      */
     @Override
     public String get(Object key) {
         try (Jedis jedis = pool.getResource()) {
             return jedis.get(key.toString());
-        } catch (Exception e) {
-            throw new RedisMapGetException("Error getting value by key: " + key.toString(), e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error getting value by key: " + key.toString(), e);
         }
     }
 
@@ -141,14 +160,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * @param key   ключ, с которым должно быть связано указанное значение.
      * @param value значение, которое должно быть связано с указанным ключом.
      * @return строковый ответ от команды Redis SET (например, "OK").
-     * @throws RedisMapAddException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public String put(String key, String value) {
         try (Jedis jedis = pool.getResource()) {
-            return jedis.setGet(key, value);
-        } catch (Exception e) {
-            throw new RedisMapAddException(String.format("Error add with key:value -> %s:%s", key, value), e);
+            return jedis.set(key, value).equals("OK") ? value : null;
+        } catch (JedisException e) {
+            throw new IllegalArgumentException(String.format("Error add with key:value -> %s:%s", key, value), e);
         }
     }
 
@@ -159,14 +178,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      *
      * @param key ключ, сопоставление для которого должно быть удалено из карты.
      * @return предыдущее строковое значение, связанное с {@code key}, или {@code null}.
-     * @throws RedisMapRemoveException если происходит ошибка при взаимодействии с Redis или ключ хранит не строку.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis или ключ хранит не строку.
      */
     @Override
     public String remove(Object key) {
         try (Jedis jedis = pool.getResource()) {
             return jedis.getDel(key.toString());
-        } catch (Exception e) {
-            throw new RedisMapRemoveException("Error remove by key " + key, e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error remove by key " + key, e);
         }
     }
 
@@ -176,28 +195,28 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * любого из ключей, присутствующих в данный момент в указанной карте.
      *
      * @param map сопоставления, которые должны быть сохранены в этой карте.
-     * @throws RedisMapAddException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public void putAll(Map<? extends String, ? extends String> map) {
         try (Jedis jedis = pool.getResource()) {
             map.forEach(jedis::set);
-        } catch (Exception e) {
-            throw new RedisMapAddException("Error adding from another map", e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error adding from another map", e);
         }
     }
 
     /**
      * Удаляет все сопоставления из этой карты. Карта будет пуста после возврата этого вызова.
      *
-     * @throws RedisMapClearException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public void clear() {
         try (Jedis jedis = pool.getResource()) {
             jedis.flushDB();
-        } catch (Exception e) {
-            throw new RedisMapClearException("Error clear all data", e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error clear all data", e);
         }
     }
 
@@ -206,14 +225,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * Это эквивалентно получению всех ключей из текущей базы данных Redis.
      *
      * @return сет представления ключей, содержащихся в текущей базе Redis.
-     * @throws RedisMapGetException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public Set<String> keySet() {
         try (Jedis jedis = pool.getResource()) {
             return jedis.keys("*");
-        } catch (Exception e) {
-            throw new RedisMapGetException("Error for getting keys", e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error for getting keys", e);
         }
     }
 
@@ -222,7 +241,7 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * Это эквивалентно получению значений для всех ключей из текущей базы данных Redis.
      *
      * @return коллекция строковых значений, содержащихся в текущей базе Redis.
-     * @throws RedisMapGetException если происходит ошибка при взаимодействии с Redis или какое-либо значение не является строкой.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis или какое-либо значение не является строкой.
      */
     @Override
     public Collection<String> values() {
@@ -230,8 +249,8 @@ public class RedisStringMap implements Map<String, String>, Closeable {
             return new ArrayList<>(jedis.keys("*").stream()
                     .map(jedis::get)
                     .toList());
-        } catch (Exception e) {
-            throw new RedisMapGetException("Error for getting keys", e);
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error for getting keys", e);
         }
     }
 
@@ -239,25 +258,14 @@ public class RedisStringMap implements Map<String, String>, Closeable {
      * Возвращает {@link Set} представление сопоставлений (пар ключ-значение), содержащихся в этой карте.
      *
      * @return сет представления сопоставлений (вероятно, пустой или некорректный).
-     * @throws RedisMapGetException если происходит ошибка при взаимодействии с Redis.
+     * @throws IllegalArgumentException если происходит ошибка при взаимодействии с Redis.
      */
     @Override
     public Set<Entry<String, String>> entrySet() {
         try (Jedis jedis = pool.getResource()) {
             return jedis.hgetAll("*").entrySet();
-        } catch (Exception e) {
-            throw new RedisMapGetException("Error for getting keys", e);
-        }
-    }
-
-    /**
-     * Закрывает используемый {@link JedisPool}, делая его недоступным для дальнейших операций.
-     */
-    @Override
-    public void close() {
-        if (pool != null && !pool.isClosed()) {
-            pool.close();
-            pool = null;
+        } catch (JedisException e) {
+            throw new IllegalArgumentException("Error for getting keys", e);
         }
     }
 }
