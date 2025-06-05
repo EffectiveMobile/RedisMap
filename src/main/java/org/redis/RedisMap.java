@@ -7,6 +7,8 @@ import java.util.*;
 
 public class RedisMap implements Map<String, String> {
 
+    private static final String ALL_ALIAS = "*";
+
     private final JedisPool jedisPool;
     private final String keyPrefix;
 
@@ -18,7 +20,7 @@ public class RedisMap implements Map<String, String> {
     @Override
     public int size() {
         try (Jedis jedis = jedisPool.getResource()) {
-            Set<String> keys = jedis.keys(keyPrefix + "*");
+            Set<String> keys = jedis.keys(keyPrefix + ALL_ALIAS);
             return keys.size();
         }
     }
@@ -44,7 +46,7 @@ public class RedisMap implements Map<String, String> {
             return false;
         }
         try (Jedis jedis = jedisPool.getResource()) {
-            Set<String> keys = jedis.keys(keyPrefix + "*");
+            Set<String> keys = jedis.keys(keyPrefix + ALL_ALIAS);
             for (String key : keys) {
                 String redisValue = jedis.get(key);
                 if (Objects.equals(value, redisValue)) {
@@ -103,7 +105,7 @@ public class RedisMap implements Map<String, String> {
     @Override
     public void clear() {
         try (Jedis jedis = jedisPool.getResource()) {
-            Set<String> keys = jedis.keys(keyPrefix + "*");
+            Set<String> keys = jedis.keys(keyPrefix + ALL_ALIAS);
             if (!keys.isEmpty()) {
                 jedis.del(keys.toArray(new String[0]));
             }
@@ -113,7 +115,7 @@ public class RedisMap implements Map<String, String> {
     @Override
     public Set<String> keySet() {
         try (Jedis jedis = jedisPool.getResource()) {
-            Set<String> keys = jedis.keys(keyPrefix + "*");
+            Set<String> keys = jedis.keys(keyPrefix + ALL_ALIAS);
             Set<String> result = new HashSet<>();
             for (String key : keys) {
                 result.add(key.substring(keyPrefix.length()));
@@ -125,7 +127,7 @@ public class RedisMap implements Map<String, String> {
     @Override
     public Collection<String> values() {
         try (Jedis jedis = jedisPool.getResource()) {
-            Set<String> keys = jedis.keys(keyPrefix + "*");
+            Set<String> keys = jedis.keys(keyPrefix + ALL_ALIAS);
             List<String> values = new ArrayList<>();
             for (String key : keys) {
                 String value = jedis.get(key);
@@ -140,7 +142,7 @@ public class RedisMap implements Map<String, String> {
     @Override
     public Set<Entry<String, String>> entrySet() {
         try (Jedis jedis = jedisPool.getResource()) {
-            Set<String> keys = jedis.keys(keyPrefix + "*");
+            Set<String> keys = jedis.keys(keyPrefix + ALL_ALIAS);
             Set<Entry<String, String>> entrySet = new HashSet<>();
             for (String fullKey : keys) {
                 String key = fullKey.substring(keyPrefix.length());
