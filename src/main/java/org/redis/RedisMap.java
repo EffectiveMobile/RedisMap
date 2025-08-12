@@ -3,7 +3,6 @@ package org.redis;
 import redis.clients.jedis.Jedis;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -46,7 +45,7 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
         this.jedis = jedis;
         this.prefix = (prefix == null) ? "" : prefix;
         this.isOwnJedis = isOwnJedis;
-        writeBuffer = new ConcurrentHashMap<>();
+        writeBuffer = new HashMap<>();
         Logger logger = Logger.getLogger(RedisMap.class.getName());
         logger.info(jedis.ping());
     }
@@ -85,7 +84,7 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
      */
     @Override
     public boolean containsKey(Object key) {
-        String k = (String) key;
+        String k = checkNullThrowException(key, "key");
         if (writeBuffer.containsKey(k)) {
             return writeBuffer.get(k) != null;
         }
@@ -108,7 +107,7 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
      */
     @Override
     public String get(Object key) {
-        String k = (String) key;
+        String k = checkNullThrowException(key, "key");
         if (writeBuffer.containsKey(k)) {
             return writeBuffer.get(k);
         }
@@ -125,7 +124,7 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
      */
     @Override
     public String put(String key, String value) {
-        return writeBuffer.put(key, value);
+        return writeBuffer.put(checkNullThrowException(key, "key"), value);
     }
 
     /**
@@ -137,8 +136,7 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
      */
     @Override
     public String remove(Object key) {
-        String k = (String) key;
-        return writeBuffer.put(k, null);
+        return writeBuffer.put(checkNullThrowException(key, "key"), null);
     }
 
     /**
@@ -148,8 +146,15 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
      */
     @Override
     public void putAll(Map<? extends String, ? extends String> m) {
-        for (var entry : m.entrySet()) {
-            this.put(entry.getKey(), entry.getValue());
+        HashMap<String, String> savedWriteBuffer = new HashMap<>(Map.copyOf(writeBuffer));
+        try {
+            for (var entry : m.entrySet()) {
+                this.put(entry.getKey(), entry.getValue());
+            }
+        } catch (NullPointerException e) {
+            writeBuffer.clear();
+            writeBuffer.putAll(savedWriteBuffer);
+            throw new NullPointerException(e.getMessage());
         }
     }
 
@@ -249,6 +254,16 @@ public class RedisMap implements Map<String, String>, AutoCloseable {
         return fullKey.startsWith(prefix + ":")
                 ? fullKey.substring((prefix + ":").length())
                 : fullKey;
+    }
+
+    /**
+     * Null-safe cast to String. Throws NPE if object is null.
+     */
+    private String checkNullThrowException(Object object, String nameValue) {
+        if (object == null) {
+            throw new NullPointerException(nameValue + " cannot be null!");
+        }
+        return (String) object;
     }
 
     /**
