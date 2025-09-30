@@ -1,9 +1,7 @@
-version: '3.3'
-
 services:
   redis:
     container_name: redis
-    image: redis:latest
+    image: redis:8.2.1
     restart: always
     ports:
       - "6379:6379"
