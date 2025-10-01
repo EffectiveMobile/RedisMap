@@ -1,22 +1,22 @@
-# Практическое задание 2 # Redis Map
+## Prerequisites
+- JDK 17+
+- Apache Maven 3.9+
+- Docker
 
-В рамках практической задачи нужно реализовать прослойку между Redis и интерфейсом Map
-Достаточно будет реализации Map<String, String>
-
-**Описание:**<br>
-✅ Написать реализацию методов Map<String, String>, которая будет работать с Redis<br>
-✅ Работать с redis можно через Jedis<br>
-✅ Покрыть все методы тестами<br>
-✅ Для поднятия redis, в корне проекта есть docker-compose файл <br>
-
-Redis поднимается командой
+## Getting started
+```bash
+git clone https://github.com/swankygawk/RedisMap.git
+cd RedisMap
 ```
+
+## Launching demo
+```bash
 docker-compose up -d
+mvn compile exec:java -Dexec.mainClass="org.redis.Application"
 ```
 
-**Как выполнить:**
-1. Сделать форк этого проекта
-2. Сделать ветку dev в своем проекте. Выполнять работу в ней
-3. После выполнения работы открыть Pull Request в master
-4. Назначить ментора ревьювером
-5. Отправить ссылку на PR в тг чат ментору
+## Launching tests
+```bash
+mvn test
+```
+Tests use testcontainers, so make sure to have a running Docker environment
