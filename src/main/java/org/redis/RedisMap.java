@@ -1,5 +1,6 @@
 package org.redis;
 
+import org.jetbrains.annotations.NotNull;
 import redis.clients.jedis.Jedis;
 
 import java.util.Collection;
@@ -16,9 +17,6 @@ public class RedisMap implements Map<String, String> {
         if (key != null) {
             this.key = key;
         }
-        if (!jedis.exists(key)) {
-            jedis.del(key);
-        }
     }
 
     @Override
@@ -33,32 +31,38 @@ public class RedisMap implements Map<String, String> {
 
     @Override
     public boolean containsKey(Object key) {
+        if (!(key instanceof String)) {
+            return false;
+        }
         return jedis.hexists(this.key, (String) key);
     }
 
     @Override
     public boolean containsValue(Object value) {
+        if (!(value instanceof String)) {
+            return false;
+        }
         return jedis.hvals(key).contains(value);
     }
 
     @Override
     public String get(Object objectKey) {
+        if (!(objectKey instanceof String)) {
+            return null;
+        }
         return jedis.hget(key, (String) objectKey);
     }
 
     @Override
     public String put(String fieldKey, String value) {
+        String oldValue = jedis.hget(key, fieldKey);
+
         if (jedis.hset(key, fieldKey, value) == 1) {
-            return value;
+            return null;
+        } else if (jedis.hset(key, fieldKey, value) == 0) {
+            return oldValue;
         }
-        if (jedis.hset(key, fieldKey, value) == 0) {
-            if (jedis.hget(key, fieldKey).equals(value)) {
-                return value;
-            } else {
-                return jedis.hget(key, fieldKey);
-            }
-        }
-        return "";
+        throw new RuntimeException("Failed to set value");
     }
 
     @Override
@@ -67,7 +71,7 @@ public class RedisMap implements Map<String, String> {
     }
 
     @Override
-    public void putAll(Map<? extends String, ? extends String> m) {
+    public void putAll(@NotNull Map<? extends String, ? extends String> m) {
         for (String key : m.keySet()) {
             put(key, m.get(key));
         }
@@ -79,7 +83,7 @@ public class RedisMap implements Map<String, String> {
     }
 
     @Override
-    public Set<String> keySet() {
+    public @NotNull Set<String> keySet() {
         if (!jedis.hkeys(key).isEmpty()) {
             return jedis.hkeys(key);
         } else {
@@ -88,7 +92,7 @@ public class RedisMap implements Map<String, String> {
     }
 
     @Override
-    public Collection<String> values() {
+    public @NotNull Collection<String> values() {
         if (!jedis.hvals(key).isEmpty()) {
             return jedis.hvals(key);
         }
@@ -96,7 +100,7 @@ public class RedisMap implements Map<String, String> {
     }
 
     @Override
-    public Set<Entry<String, String>> entrySet() {
+    public @NotNull Set<Entry<String, String>> entrySet() {
         if (!jedis.hgetAll(key).isEmpty()) {
             return jedis.hgetAll(key).entrySet();
         }
