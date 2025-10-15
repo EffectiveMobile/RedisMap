@@ -116,5 +116,32 @@ class RedisMapTest {
         assertEquals(1, redisMap.size());
         assertFalse(redisMap.isEmpty());
     }
+
+    @Test
+    void testBasicOperations() {
+        RedisMap map = new RedisMap(jedis);
+
+        // Put and Get
+        map.put("key1", "value1");
+        assertEquals("value1", map.get("key1"));
+
+        // Remove
+        map.remove("key1");
+        assertNull(map.get("key1"));
+
+        // Size
+        map.put("key1", "value1");
+        map.put("key2", "value2");
+        assertEquals(2, map.size());
+
+        // ContainsKey
+        assertTrue(map.containsKey("key1"));
+        assertFalse(map.containsKey("key3"));
+
+        // Clear
+        map.clear();
+        assertTrue(map.isEmpty());
+    }
+
 }
 
