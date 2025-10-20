@@ -15,4 +15,3 @@ docker-compose up -d
 ```
 mvn test
 ```
-Ожидаемый результат: Build Success, все тесты зелёные.
